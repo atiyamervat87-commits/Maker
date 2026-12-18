@@ -1,13 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
-  Scale, Sparkles, FolderKanban, Brain, Settings, Plus, CheckCircle2, 
+  Sparkles, FolderKanban, Brain, Settings, Plus, CheckCircle2, 
   Clock, Play, Eye, Download, FileText, Send, Key, RefreshCw, 
   AlertCircle, Check, Trash2, Edit3, Shield, Award, UserCheck, 
-  Calendar, DollarSign, Users, BookOpen, Layers, Terminal, Cpu, 
-  HelpCircle, ExternalLink, HardDrive, MessageSquare
+  Cpu, HelpCircle, ExternalLink, HardDrive, MessageSquare
 } from 'lucide-react';
 
-// Interfaces
 interface RequestItem {
   id: string;
   serialNumber: string;
@@ -17,9 +15,10 @@ interface RequestItem {
   targetUsers: string;
   features: string[];
   designNotes: string;
-  status: 'reception' | 'registered' | 'executing' | 'testing' | 'final_testing' | 'delivered';
+  status: 'registered' | 'executing' | 'testing' | 'final_testing' | 'delivered';
   createdAt: string;
   generatedCode?: string;
+  executionError?: string;
   conversationHistory: { role: 'user' | 'model'; content: string }[];
   checklist: { id: string; label: string; checked: boolean }[];
   editLessons: string[];
@@ -33,14 +32,11 @@ interface MemoryLesson {
 }
 
 export default function App() {
-  // Navigation & View state
-  const [currentView, setCurrentView] = useState<'home' | 'public_chat' | 'private_chat' | 'office' | 'laws' | 'pipeline' | 'requests' | 'memory' | 'settings'>('home');
+  const [currentView, setCurrentView] = useState<'home' | 'reception_chat' | 'pipeline' | 'requests' | 'memory' | 'settings'>('home');
   
-  // Pipeline / Active Request state
   const [requests, setRequests] = useState<RequestItem[]>([]);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
   
-  // BYOK & Settings
   const [apiKey, setApiKey] = useState<string>('');
   const [showApiKeyModal, setShowApiKeyModal] = useState<boolean>(false);
   const [testResult, setTestResult] = useState<{ success?: boolean; message?: string; loading?: boolean } | null>(null);
@@ -49,35 +45,15 @@ export default function App() {
   const [chatMessages, setChatMessages] = useState<{ role: 'user' | 'model'; content: string }[]>([
     { 
       role: 'model', 
-      content: 'أهلاً بك في "مصنع العقول — المبرمج الذكي". أنا المستشار عطيه الهلباوي، خبيرك القانوني والتقني الملكي. أتحت لك هذا المصنع لبناء برمجياتك الذكية. أخبرني باللهجة التي تحبها: ما هو البرنامج أو النظام الذي تود منا تصميمه وبناؤه لك اليوم؟' 
+      content: 'أهلاً بك في مصنع العقول — المبرمج الذكي. أنا الأستاذ عطية الهلباوي. أخبرني باللهجة التي تحبها: ما هو البرنامج الذي تود منا تصميمه وبناؤه لك اليوم؟' 
     }
   ]);
   const [inputMessage, setInputMessage] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
-
-  // Intake collected details
-  const [intakeData, setIntakeData] = useState({
-    title: '',
-    goal: '',
-    targetUsers: '',
-    features: [] as string[],
-    designNotes: '',
-    step: 'collecting' // collecting, summarizing, confirmed
-  });
+  const [readyToRegister, setReadyToRegister] = useState<boolean>(false);
 
   // Memory Lessons State
   const [memories, setMemories] = useState<MemoryLesson[]>([]);
-
-  // Law Office state
-  const [officeTab, setOfficeTab] = useState<'clients' | 'cases' | 'sessions' | 'contracts' | 'fees'>('clients');
-  const [clients, setClients] = useState([
-    { id: 'c1', name: 'شركة النيل الكبرى للاستثمار', phone: '01012345678', caseType: 'تجاري وقضائي', notes: 'نزاع عقدي مستحق' },
-    { id: 'c2', name: 'أحمد محمود عبد الرازق', phone: '01198765432', caseType: 'مدني وعقارات', notes: 'دعوى صحة ونفاذ' }
-  ]);
-  const [cases, setCases] = useState([
-    { id: 'cs1', client: 'شركة النيل الكبرى', title: 'مطالبة مالية رقم 412 لسنة 2026', court: 'محكمة استئناف القاهرة', status: 'متداول', nextSession: '2026-03-15' },
-    { id: 'cs2', client: 'أحمد محمود', title: 'صحة ونفاذ عقار المعادي', court: 'محكمة جنوب القاهرة', status: 'حجز للطقس/الحكم', nextSession: '2026-03-20' }
-  ]);
 
   // Load from localStorage on mount
   useEffect(() => {
@@ -92,33 +68,23 @@ export default function App() {
     const savedMemories = localStorage.getItem('mind_factory_memories');
     if (savedMemories) {
       try { setMemories(JSON.parse(savedMemories)); } catch (e) { console.error(e); }
-    } else {
-      // Default initial memory
-      setMemories([
-        { id: 'm1', timestamp: '2026-03-01', context: 'تعديل واجهة الأزرار', lesson: 'يجب دائماً جعل أزرار الإجراءات واضحة وبارزة بلون ذهبي ملكي مع دعم الاستجابة السريعة لمختلف الشاشات.' },
-        { id: 'm2', timestamp: '2026-03-05', context: 'هيكل التطبيقات المولدة', lesson: 'توليد ملف HTML مستقل يعمل بالكامل مع واجهة عربية RTL ودعم كامل للطباعة والتصدير.' }
-      ]);
     }
   }, []);
 
-  // Save requests to localStorage
   useEffect(() => {
     localStorage.setItem('mind_factory_requests', JSON.stringify(requests));
   }, [requests]);
 
-  // Save memories
   useEffect(() => {
     localStorage.setItem('mind_factory_memories', JSON.stringify(memories));
   }, [memories]);
 
-  // Save API key
   const handleSaveApiKey = (keyToSave: string) => {
     setApiKey(keyToSave);
     localStorage.setItem('gemini_api_key', keyToSave);
     setShowApiKeyModal(false);
   };
 
-  // Test API Key
   const handleTestApiKey = async () => {
     setTestResult({ loading: true });
     try {
@@ -127,9 +93,15 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ apiKey })
       });
-      const data = await res.json();
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (err) {
+        throw new Error(`استجابة غير صالحة من الخادم (${res.status}): ${text.slice(0, 100) || res.statusText}`);
+      }
       if (data.success) {
-        setTestResult({ success: true, message: 'تم الاتصال بنجاح! المفتاح يعمل بكفاءة.' });
+        setTestResult({ success: true, message: 'تم الاتصال بنجاح! المفتاح يعمل بكفاءة مع نموذج gemini-flash-latest.' });
       } else {
         setTestResult({ success: false, message: data.error || 'فشل التحقق من المفتاح.' });
       }
@@ -138,7 +110,7 @@ export default function App() {
     }
   };
 
-  // Handle Reception / Chat message send
+  // Handle Reception message send
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!inputMessage.trim() || isGenerating) return;
@@ -150,13 +122,12 @@ export default function App() {
     setIsGenerating(true);
 
     try {
-      // If we have API key, use backend Gemini API, else smart static simulation
       if (apiKey) {
         const payload = {
           apiKey,
           prompt: userText,
-          messages: newMessages.slice(-12), // last 12 messages
-          systemInstruction: `أنت المستشار عطيه الهلباوي و"عبقرينو" المبرمج الذكي الملكي. دورك استقبال طلب العميل لبرنامجه، وطرح أسئلة متتابعة حول: اسم البرنامج، هدفه، من سيستعمله، أهم وظائفه، وشكله وألوانه. عندما تتجمع لديك كل التفاصيل، اقترح ملخصاً واطلب تأكيد العميل. تجاوب باللهجة العربية للعميل وبأسلوب مهيب.`
+          messages: newMessages.slice(-12),
+          systemInstruction: `أنت الأستاذ عطية الهلباوي و"عبقرينو" المبرمج الذكي. دورك استقبال طلب العميل لبرنامجه، وطرح أسئلة متتابعة حول: اسم البرنامج، هدفه، من سيستعمله، أهم وظائفه، وشكله وألوانه. عندما تكمل التفاصيل، اطلب من العميل تأكيد الطلب. لا تضع أي أكواد برمجية هنا، الشات مخصص للاستقبال والأسئلة والملخص فقط.`
         };
 
         const res = await fetch('/api/generate', {
@@ -164,30 +135,36 @@ export default function App() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        const data = await res.json();
+        const text = await res.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch (err) {
+          throw new Error(`استجابة غير صالحة من الخادم (${res.status}): ${text.slice(0, 100) || res.statusText}`);
+        }
 
         if (data.success) {
           const modelReply = data.text;
           setChatMessages([...newMessages, { role: 'model', content: modelReply }]);
-          checkIntakeProgress(userText, modelReply);
+          if (newMessages.length >= 3 || modelReply.includes('ملخص') || modelReply.includes('تأكيد') || userText.includes('نعم') || userText.includes('موافق')) {
+            setReadyToRegister(true);
+          }
         } else {
           setChatMessages([...newMessages, { role: 'model', content: `عذراً: ${data.error}. يمكنك حفظ مفتاحك في إعدادات المنصة.` }]);
         }
       } else {
-        // Smart static simulation when no key is entered
+        // Fallback reception simulation when no key is entered
         setTimeout(() => {
           let reply = '';
-          const currentCount = newMessages.length;
-          if (currentCount <= 3) {
-            reply = `رائع جداً يا صاحب السعادة! فهمت رغبتك المبدئية. هل يمكنك إخباري: ما هي أبرز وظيفتين أو ثلاث تريدها أن تكون في هذا البرنامج؟ ومن هم المستخدمون المستهدفون؟`;
-          } else if (currentCount <= 5) {
-            reply = `ممتاز. لقد تكونت لدي فكرة واضحة. الآن، هل لديك تفضيلات معينة بشأن التصميم أو الألوان (مثل الطابع الملكي البني والذهبي، أو كلاسيكي، أو عصري حديث)؟`;
+          const count = newMessages.length;
+          if (count <= 3) {
+            reply = `رائع! فهمت رغبتك في هذا البرنامج. هل يمكنك توضيح الوظائف والأزرار الأساسية التي تريدها فيه؟`;
           } else {
-            reply = `أشكرك جزيل الشكر! لقد جمعت كافة التفاصيل المطلوبة:\n- اسم ونوع البرنامج: بناءً على وصفك\n- الهدف الرئيسي: خدمي وإداري متطور\n- الوظائف الأساسية مسجلة.\n\nيمكنك الآن الضغط على زر "تسجيل الطلب والبدء في التنفيذ" أدناه لنقله لقسم البرمجة والتنفيذ الفوري!`;
-            setIntakeData(prev => ({ ...prev, step: 'confirmed', title: userText.slice(0, 30) || 'برنامج ذكي ملكي' }));
+            reply = `ممتاز جداً! لقد تكونت لدي المواصفات الكاملة للبرنامج بناءً على حديثك. يمكنك الآن الضغط على الزر أدناه "اعتماد وتسجيل الطلب في خط الإنتاج" لنقله فورا للمصنع!`;
+            setReadyToRegister(true);
           }
           setChatMessages([...newMessages, { role: 'model', content: reply }]);
-        }, 800);
+        }, 600);
       }
     } catch (err: any) {
       setChatMessages([...newMessages, { role: 'model', content: 'حدث خطأ في الاتصال، يرجى المحاولة لاحقاً.' }]);
@@ -196,31 +173,51 @@ export default function App() {
     }
   };
 
-  const checkIntakeProgress = (userMsg: string, modelMsg: string) => {
-    // Simple heuristic to detect if intake is ready for registration
-    if (modelMsg.includes('ملخص') || modelMsg.includes('تأكيد') || chatMessages.length >= 6) {
-      setIntakeData(prev => ({ ...prev, step: 'confirmed', title: userMsg.slice(0, 30) || 'مشروع جديد' }));
+  // Helper to extract a smart title from user messages
+  const extractTitleAndGoal = (messages: { role: string; content: string }[]) => {
+    let title = 'تطبيق ذكي مخصص';
+    let goal = 'تلبية الاحتياجات التشغيلية للعميل بكفاءة';
+    
+    for (const m of messages) {
+      if (m.role === 'user') {
+        const text = m.content || '';
+        if (text.includes('حاسبة') || text.includes('آلة حاسبة')) {
+          title = 'الحاسبة الذهبية الذكية';
+          goal = 'إجراء العمليات الحسابية المتقدمة بواجهة ملكية';
+        } else if (text.includes('مخزن') || text.includes('مخازن')) {
+          title = 'نظام إدارة المخازن الملكي';
+          goal = 'إدارة الأصناف والوارد والصادر بدقة';
+        } else if (text.includes('عملاء') || text.includes('موكلين')) {
+          title = 'منصة إدارة الموكلين';
+          goal = 'متابعة شؤون الموكلين والملفات القانونية';
+        } else if (text.length > 5 && text.length < 40) {
+          title = text.trim();
+        }
+      }
     }
+    return { title, goal };
   };
 
-  // Register New Request (Stage 2)
-  const handleRegisterRequest = () => {
+  // Register Request from Reception
+  const handleApproveAndRegister = () => {
     const serialNumber = `REQ-2026-${Math.floor(100 + Math.random() * 900)}`;
+    const extracted = extractTitleAndGoal(chatMessages);
+
     const newReq: RequestItem = {
       id: Date.now().toString(),
       serialNumber,
-      owner: 'حضرة العميل الملكي',
-      title: intakeData.title || 'تطبيق عبقرينو الذكي المخصص',
-      goal: intakeData.goal || 'تلبية الاحتياجات التشغيلية بكفاءة عالية',
-      targetUsers: intakeData.targetUsers || 'العملاء والفريق الإداري',
-      features: ['واجهة عربية RTL فائقة السرعة', 'تخزين محلي آمن', 'تصميم ملكي فاخر', 'دعم التقارير والطباعة'],
-      designNotes: intakeData.designNotes || 'طابع ملكي باللونين البني الغامق والذهبي',
+      owner: 'الأستاذ عطية الهلباوي',
+      title: extracted.title,
+      goal: extracted.goal,
+      targetUsers: 'المستخدمون المستهدفون بحسب الوصف',
+      features: ['واجهة عربية RTL فائقة السرعة', 'تصميم ملكي فاخر', 'تخزين بيانات محلي'],
+      designNotes: 'طابع ملكي بني وذهبي (#2B1914 و #D4AF37)',
       status: 'registered',
       createdAt: new Date().toLocaleDateString('ar-EG'),
       conversationHistory: chatMessages,
       checklist: [
         { id: 'chk1', label: 'الوصف مطابق لطلب العميل تماماً', checked: false },
-        { id: 'chk2', label: 'جميع الأزرار والروابط تعمل بلا أخطاء', checked: false },
+        { id: 'chk2', label: 'جميع الأزرار والوظائف تعمل بلا أخطاء', checked: false },
         { id: 'chk3', label: 'التصميم متناسق وخالي من العيوب', checked: false },
         { id: 'chk4', label: 'جاهز للتسليم والتشغيل المباشر', checked: false }
       ],
@@ -230,78 +227,59 @@ export default function App() {
     setRequests([newReq, ...requests]);
     setActiveRequestId(newReq.id);
     setCurrentView('pipeline');
+    setReadyToRegister(false);
   };
 
-  // Execute Request (Stage 3 -> 4)
+  // Execute Request (Stage 3 -> 4) using gemini-flash-latest with FULL specs
   const handleExecuteRequest = async (reqId: string) => {
     const target = requests.find(r => r.id === reqId);
     if (!target) return;
 
-    // Update status to executing
-    setRequests(requests.map(r => r.id === reqId ? { ...r, status: 'executing' } : r));
+    setRequests(prev => prev.map(r => r.id === reqId ? { ...r, status: 'executing', executionError: undefined } : r));
 
     try {
-      let code = '';
-      if (apiKey) {
-        // Generate actual complete HTML app code using Gemini
-        const prompt = `أنت المبرمج الذكي الملكي "عبقرينو". قم بتوليد كود HTML كامل ومتكامل بملف واحد (يحتوي على Tailwind CSS عبر CDN، وخطوط Cairo/Amiri، وتصميم ملكي فاخر باللونين البني الفاخر #2B1914 والذهبي #D4AF37، وواجهة عربية RTL كاملة تفاعلية) لتطبيق يحمل العنوان: "${target.title}" والهدف: "${target.goal}". يجب أن يكون التطبيق قابلاً للتشغيل فوراً وبدون أي أخطاء أو أكواد ناقصة، واجعل الكود يبدأ بـ <!DOCTYPE html> وينتهي بـ </html> ولا تضع أي نص خارج الكود.`;
-
-        const res = await fetch('/api/generate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ apiKey, prompt, maxOutputTokens: 8192 })
-        });
-        const data = await res.json();
-        if (data.success) {
-          code = data.text.replace(/```html/g, '').replace(/```/g, '').trim();
-        }
+      if (!apiKey) {
+        throw new Error('مطلوب إدخال مفتاح Gemini API الخاص بك (BYOK) في إعدادات المنصة لتنفيذ التوليد البرمجي عبر نموذج gemini-flash-latest.');
       }
 
-      if (!code) {
-        // Fallback robust professional HTML app template if no key or API failed
-        code = `<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8">
-  <title>${target.title}</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
-  <style> body { font-family: 'Cairo', sans-serif; background-color: #1a0e0b; color: #F5E5BD; } </style>
-</head>
-<body class="p-8 min-h-screen">
-  <div class="max-w-2xl mx-auto bg-[#2B1914] border border-[#D4AF37] rounded-3xl p-8 shadow-2xl">
-    <div class="flex items-center gap-4 mb-6">
-      <div class="w-14 h-14 rounded-2xl bg-[#D4AF37] text-[#2B1914] flex items-center justify-center text-2xl font-bold">⚖️</div>
-      <div>
-        <h1 class="text-2xl font-bold text-[#F5E5BD]">${target.title}</h1>
-        <p class="text-xs text-[#D4AF37]">رقم الطلب: ${target.serialNumber} | إشراف المستشار عطيه الهلباوي</p>
-      </div>
-    </div>
-    <p class="text-[#F5E5BD]/90 mb-6 leading-relaxed">هدف البرنامج: ${target.goal}</p>
-    <div class="p-4 rounded-xl bg-[#3A241B] border border-[#D4AF37]/30 mb-6">
-      <h3 class="font-bold text-[#D4AF37] mb-2">لوحة التشغيل التفاعلية</h3>
-      <p class="text-sm mb-4">هذا التطبيق تم توليده خصيصاً لك بواسطة مصنع العقول مع دعم كامل للعمل المباشر.</p>
-      <button onclick="alert('تم تفعيل الوظيفة بنجاح!')" class="px-6 py-2.5 bg-[#D4AF37] text-[#2B1914] font-bold rounded-xl hover:bg-[#E7C779] transition">تنفيذ العملية الرئيسية</button>
-    </div>
-    <div class="text-center text-xs text-[#F5E5BD]/60">© 2026 مصنع العقول — جميع الحقوق محفوظة</div>
-  </div>
-</body>
-</html>`;
+      const prompt = `أنت المبرمج الذكي الملكي "عبقرينو" بإشراف الأستاذ عطية الهلباوي. قم بتوليد كود HTML كامل ومتكامل بملف واحد (يحتوي على Tailwind CSS عبر CDN، وخطوط Cairo، وتصميم ملكي فاخر باللونين البني الفاخر #2B1914 والذهبي #D4AF37، وواجهة عربية RTL تفاعلية بالكامل) لتطبيق يحمل العنوان: "${target.title}" والهدف: "${target.goal}" والمواصفات: ${JSON.stringify(target.features)}. 
+      يجب أن يكون التطبيق قابلاً للتشغيل الفوري وبدون أي أخطاء أو أكواد ناقصة، واجعل الكود يبدأ بـ <!DOCTYPE html> وينتهي بـ </html> ولا تضع أي نص خارج الكود البرمجي.`;
+
+      const res = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey, prompt, maxOutputTokens: 8192 })
+      });
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (err) {
+        throw new Error(`استجابة غير صالحة من الخادم (${res.status}): ${text.slice(0, 100) || res.statusText}`);
       }
 
+      if (data.success && data.text) {
+        const cleanCode = data.text.replace(/```html/g, '').replace(/```/g, '').trim();
+        setRequests(prev => prev.map(r => r.id === reqId ? { 
+          ...r, 
+          status: 'testing', 
+          generatedCode: cleanCode,
+          executionError: undefined
+        } : r));
+      } else {
+        throw new Error(data.error || 'فشل التوليد عبر نموذج gemini-flash-latest.');
+      }
+
+    } catch (e: any) {
+      console.error('Execution error:', e);
       setRequests(prev => prev.map(r => r.id === reqId ? { 
         ...r, 
-        status: 'testing', 
-        generatedCode: code 
+        status: 'registered', // Keep stage uncompleted
+        executionError: e.message || 'حدث خطأ أثناء التوليد' 
       } : r));
-
-    } catch (e) {
-      console.error(e);
-      setRequests(prev => prev.map(r => r.id === reqId ? { ...r, status: 'registered' } : r));
     }
   };
 
-  // Toggle checklist item
   const toggleChecklist = (reqId: string, chkId: string) => {
     setRequests(prev => prev.map(r => {
       if (r.id !== reqId) return r;
@@ -330,10 +308,10 @@ export default function App() {
             </div>
             <div>
               <h1 className="text-base sm:text-lg font-bold font-amiri text-[#F5E5BD] leading-tight">
-                المستشار عطيه الهلباوي
+                الأستاذ عطية الهلباوي
               </h1>
               <p className="text-[10px] sm:text-xs text-[#D4AF37]">
-                عبقرينو — المنصة الملكية الذكية لإدارة المحاماة وتوليد البرمجيات
+                مصنع العقول — المبرمج الذكي (gemini-flash-latest)
               </p>
             </div>
           </div>
@@ -347,34 +325,22 @@ export default function App() {
               الرئيسية
             </button>
             <button 
-              onClick={() => setCurrentView('public_chat')} 
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${currentView === 'public_chat' ? 'bg-[#D4AF37] text-[#2B1914]' : 'text-[#F5E5BD] hover:bg-[#3A241B]'}`}
+              onClick={() => setCurrentView('reception_chat')} 
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${currentView === 'reception_chat' ? 'bg-[#D4AF37] text-[#2B1914]' : 'text-[#F5E5BD] hover:bg-[#3A241B]'}`}
             >
-              استشارة عامة
-            </button>
-            <button 
-              onClick={() => setCurrentView('private_chat')} 
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${currentView === 'private_chat' ? 'bg-[#D4AF37] text-[#2B1914]' : 'text-[#F5E5BD] hover:bg-[#3A241B]'}`}
-            >
-              استشارة خاصة (🔒 200 ج.م)
+              💬 شات الاستقبال
             </button>
             <button 
               onClick={() => setCurrentView('pipeline')} 
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${currentView === 'pipeline' ? 'bg-[#D4AF37] text-[#2B1914]' : 'text-[#F5E5BD] hover:bg-[#3A241B]'}`}
             >
-              🏭 مصنع العقول
+              🏭 خط الإنتاج والمصنع
             </button>
             <button 
               onClick={() => setCurrentView('requests')} 
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${currentView === 'requests' ? 'bg-[#D4AF37] text-[#2B1914]' : 'text-[#F5E5BD] hover:bg-[#3A241B]'}`}
             >
               📂 مشاريعي ({requests.length})
-            </button>
-            <button 
-              onClick={() => setCurrentView('office')} 
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${currentView === 'office' ? 'bg-[#D4AF37] text-[#2B1914]' : 'text-[#F5E5BD] hover:bg-[#3A241B]'}`}
-            >
-              ⚖️ إدارة المحاماة
             </button>
             <button 
               onClick={() => setCurrentView('memory')} 
@@ -409,9 +375,9 @@ export default function App() {
       {/* Mobile Subheader Navigation */}
       <div className="lg:hidden bg-[#24140f] border-b border-[#D4AF37]/20 px-4 py-2 flex items-center justify-around text-xs overflow-x-auto no-print">
         <button onClick={() => setCurrentView('home')} className={`px-2 py-1 ${currentView === 'home' ? 'text-[#D4AF37] font-bold border-b-2 border-[#D4AF37]' : 'text-[#F5E5BD]/70'}`}>الرئيسية</button>
+        <button onClick={() => setCurrentView('reception_chat')} className={`px-2 py-1 ${currentView === 'reception_chat' ? 'text-[#D4AF37] font-bold border-b-2 border-[#D4AF37]' : 'text-[#F5E5BD]/70'}`}>الاستقبال</button>
         <button onClick={() => setCurrentView('pipeline')} className={`px-2 py-1 ${currentView === 'pipeline' ? 'text-[#D4AF37] font-bold border-b-2 border-[#D4AF37]' : 'text-[#F5E5BD]/70'}`}>المصنع</button>
         <button onClick={() => setCurrentView('requests')} className={`px-2 py-1 ${currentView === 'requests' ? 'text-[#D4AF37] font-bold border-b-2 border-[#D4AF37]' : 'text-[#F5E5BD]/70'}`}>مشاريعي</button>
-        <button onClick={() => setCurrentView('office')} className={`px-2 py-1 ${currentView === 'office' ? 'text-[#D4AF37] font-bold border-b-2 border-[#D4AF37]' : 'text-[#F5E5BD]/70'}`}>المحاماة</button>
         <button onClick={() => setCurrentView('memory')} className={`px-2 py-1 ${currentView === 'memory' ? 'text-[#D4AF37] font-bold border-b-2 border-[#D4AF37]' : 'text-[#F5E5BD]/70'}`}>الذاكرة</button>
       </div>
 
@@ -421,14 +387,13 @@ export default function App() {
         {/* 1. HOME VIEW */}
         {currentView === 'home' && (
           <div className="space-y-8">
-            {/* Hero Banner */}
             <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#2B1914] via-[#3A241B] to-[#24140f] border-2 border-[#D4AF37]/50 p-6 sm:p-10 shadow-2xl">
               <div className="absolute top-0 left-0 w-full h-full opacity-10 bg-[radial-gradient(#D4AF37_1px,transparent_1px)] [background-size:16px_16px]"></div>
               
               <div className="relative z-10 max-w-3xl space-y-4">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/40 text-[#E7C779] text-xs font-bold">
                   <Award className="w-4 h-4 text-[#D4AF37]" />
-                  <span>المنصة الملكية الذكية لإدارة المحاماة وتوليد البرمجيات</span>
+                  <span>إشراف الأستاذ عطية الهلباوي — محرك gemini-flash-latest</span>
                 </div>
 
                 <h1 className="text-3xl sm:text-5xl font-bold font-amiri text-[#F5E5BD] leading-tight">
@@ -436,31 +401,43 @@ export default function App() {
                 </h1>
 
                 <p className="text-sm sm:text-base text-[#F5E5BD]/90 leading-relaxed font-cairo">
-                  نظام ذكي متكامل يجمع بين خبرة المستشار القانوني وحنكة عبقرينو المبرمج الآلي. ابنِ تطبيقاتك الذكية بخط إنتاج مؤلف من ست مراحل دقيقة، وقم بإدارة قضاياك ومكتبك المحاماة بأعلى درجات الكفاءة.
+                  المنصة الملكية لتوليد البرمجيات المتكاملة بذكاء اصطناعي فائق السرعة والدقة. صف برنامجك في شات الاستقبال، واعتمد الطلب ليدخل خط الإنتاج والمصنع فوراً.
                 </p>
 
                 <div className="flex flex-wrap gap-3 pt-4">
                   <button 
-                    onClick={() => setCurrentView('pipeline')}
+                    onClick={() => setCurrentView('reception_chat')}
                     className="px-6 py-3 bg-gradient-to-r from-[#D4AF37] to-[#8c701e] text-[#2B1914] font-bold rounded-2xl shadow-xl hover:brightness-110 transition flex items-center gap-2 cursor-pointer"
                   >
                     <Sparkles className="w-5 h-5" />
-                    <span>الدخول لمصنع العقول (ابنِ برنامجك)</span>
+                    <span>ابدأ شات الاستقبال (وصف برنامجك)</span>
                   </button>
 
                   <button 
-                    onClick={() => setCurrentView('office')}
+                    onClick={() => setCurrentView('requests')}
                     className="px-6 py-3 bg-[#3A241B] text-[#F5E5BD] border border-[#D4AF37]/40 font-bold rounded-2xl shadow-lg hover:bg-[#2B1914] transition flex items-center gap-2 cursor-pointer"
                   >
-                    <Scale className="w-5 h-5 text-[#D4AF37]" />
-                    <span>إدارة القضايا والمكتب</span>
+                    <FolderKanban className="w-5 h-5 text-[#D4AF37]" />
+                    <span>مشاريعي والطلبات ({requests.length})</span>
                   </button>
                 </div>
               </div>
             </div>
 
-            {/* Quick Feature Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div 
+                onClick={() => setCurrentView('reception_chat')}
+                className="bg-[#24140f] border border-[#D4AF37]/30 rounded-2xl p-5 hover:border-[#D4AF37] transition cursor-pointer space-y-3 group"
+              >
+                <div className="w-12 h-12 rounded-xl bg-[#D4AF37]/20 text-[#D4AF37] flex items-center justify-center text-xl group-hover:scale-110 transition">
+                  💬
+                </div>
+                <h3 className="font-bold text-[#F5E5BD] text-base">1. شات الاستقبال</h3>
+                <p className="text-xs text-[#F5E5BD]/70 leading-relaxed">
+                  استقبال وصف البرنامج، طرح الأسئلة، واعتماد الطلب ليدخل المصنع مباشرة.
+                </p>
+              </div>
+
               <div 
                 onClick={() => setCurrentView('pipeline')}
                 className="bg-[#24140f] border border-[#D4AF37]/30 rounded-2xl p-5 hover:border-[#D4AF37] transition cursor-pointer space-y-3 group"
@@ -468,9 +445,9 @@ export default function App() {
                 <div className="w-12 h-12 rounded-xl bg-[#D4AF37]/20 text-[#D4AF37] flex items-center justify-center text-xl group-hover:scale-110 transition">
                   🏭
                 </div>
-                <h3 className="font-bold text-[#F5E5BD] text-base">خط الإنتاج الستيني</h3>
+                <h3 className="font-bold text-[#F5E5BD] text-base">2. التنفيذ والمعاينة</h3>
                 <p className="text-xs text-[#F5E5BD]/70 leading-relaxed">
-                  استقبال ذكي، تسجيل طلب، تنفيذ آلي، تجربة حية، فحص نهائي، ورف تسليم جاهز.
+                  توليد الكود عبر gemini-flash-latest، المعاينة الحية، وقائمة الفحص النهائي.
                 </p>
               </div>
 
@@ -481,60 +458,30 @@ export default function App() {
                 <div className="w-12 h-12 rounded-xl bg-[#D4AF37]/20 text-[#D4AF37] flex items-center justify-center text-xl group-hover:scale-110 transition">
                   📂
                 </div>
-                <h3 className="font-bold text-[#F5E5BD] text-base">مشاريعي والطلبات</h3>
+                <h3 className="font-bold text-[#F5E5BD] text-base">3. رف التسليم ومشاريعي</h3>
                 <p className="text-xs text-[#F5E5BD]/70 leading-relaxed">
-                  متابعة حالة الطلبات، استعراض الأكواد المولدة، وتنزيل التطبيقات بنقرة واحدة.
-                </p>
-              </div>
-
-              <div 
-                onClick={() => setCurrentView('office')}
-                className="bg-[#24140f] border border-[#D4AF37]/30 rounded-2xl p-5 hover:border-[#D4AF37] transition cursor-pointer space-y-3 group"
-              >
-                <div className="w-12 h-12 rounded-xl bg-[#D4AF37]/20 text-[#D4AF37] flex items-center justify-center text-xl group-hover:scale-110 transition">
-                  ⚖️
-                </div>
-                <h3 className="font-bold text-[#F5E5BD] text-base">إدارة المحاماة الملكية</h3>
-                <p className="text-xs text-[#F5E5BD]/70 leading-relaxed">
-                  إدارة الموكلين، جلسات المحاكم، القضايا، العقود القانونية، والمستحقات المالية.
-                </p>
-              </div>
-
-              <div 
-                onClick={() => setCurrentView('memory')}
-                className="bg-[#24140f] border border-[#D4AF37]/30 rounded-2xl p-5 hover:border-[#D4AF37] transition cursor-pointer space-y-3 group"
-              >
-                <div className="w-12 h-12 rounded-xl bg-[#D4AF37]/20 text-[#D4AF37] flex items-center justify-center text-xl group-hover:scale-110 transition">
-                  🧠
-                </div>
-                <h3 className="font-bold text-[#F5E5BD] text-base">الذاكرة والتعلم المستمر</h3>
-                <p className="text-xs text-[#F5E5BD]/70 leading-relaxed">
-                  سجل الدروس والملاحظات المستفادة لضمان عدم تكرار الأخطاء في الطلبات القادمة.
+                  متابعة الطلبات، تنزيل الملفات، وإدارة الذاكرة الملكية للدروس.
                 </p>
               </div>
             </div>
           </div>
         )}
 
-        {/* 2. PUBLIC & PRIVATE CHAT VIEWS */}
-        {(currentView === 'public_chat' || currentView === 'private_chat') && (
-          <div className="bg-[#24140f] border border-[#D4AF37]/30 rounded-3xl overflow-hidden shadow-xl flex flex-col h-[70vh]">
+        {/* 2. RECEPTION CHAT VIEW */}
+        {currentView === 'reception_chat' && (
+          <div className="bg-[#24140f] border border-[#D4AF37]/30 rounded-3xl overflow-hidden shadow-xl flex flex-col h-[75vh]">
             <div className="bg-[#2B1914] px-6 py-4 border-b border-[#D4AF37]/30 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-[#D4AF37] text-[#2B1914] flex items-center justify-center font-bold">
-                  {currentView === 'private_chat' ? '🔒' : '💬'}
+                  💬
                 </div>
                 <div>
-                  <h2 className="font-bold text-base text-[#F5E5BD]">
-                    {currentView === 'private_chat' ? 'الاستشارة الخاصة مع المستشار عطيه الهلباوي' : 'الاستشارة العامة لبرمجة وتطوير الأنظمة'}
-                  </h2>
-                  <p className="text-xs text-[#D4AF37]">
-                    {currentView === 'private_chat' ? 'جلسة قانونية وتقنية خاصة (رسوم الاستشارة: 200 ج.م)' : 'اطرح فكرتك واستقبل الأسئلة الذكية خطوة بخطوة'}
-                  </p>
+                  <h2 className="font-bold text-base text-[#F5E5BD]">شات استقبال الطلب مع الأستاذ عطية الهلباوي</h2>
+                  <p className="text-xs text-[#D4AF37]">اشرح فكرتك (مثل: آلة حاسبة ذهبية، نظام مخازن، إلخ) وسيتم تجميع المواصفات هنا.</p>
                 </div>
               </div>
-              <span className="text-xs px-3 py-1 rounded-full bg-[#3A241B] text-[#E7C779] border border-[#D4AF37]/40 font-mono">
-                {apiKey ? 'متصل بنموذج Gemini' : 'وضع المعاينة الذكية'}
+              <span className="text-xs px-3 py-1 rounded bg-[#3A241B] text-[#E7C779] border border-[#D4AF37]/40 font-mono">
+                {apiKey ? 'نموذج: gemini-flash-latest' : 'بدون مفتاح API'}
               </span>
             </div>
 
@@ -548,7 +495,7 @@ export default function App() {
                       : 'bg-[#2B1914] text-[#F5E5BD] border border-[#D4AF37]/60 shadow-md rounded-tl-none'
                   }`}>
                     <div className="text-[10px] text-[#D4AF37] mb-1 font-bold">
-                      {msg.role === 'user' ? 'حضرة العميل' : 'المستشار عطيه الهلباوي'}
+                      {msg.role === 'user' ? 'حضرة العميل' : 'الأستاذ عطية الهلباوي'}
                     </div>
                     <div className="whitespace-pre-wrap">{msg.content}</div>
                   </div>
@@ -558,33 +505,34 @@ export default function App() {
                 <div className="flex justify-end">
                   <div className="bg-[#2B1914] text-[#D4AF37] p-4 rounded-2xl text-xs border border-[#D4AF37]/40 animate-pulse flex items-center gap-2">
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>المستشار عطيه وعبقرينو يكتبان الرد المناسب...</span>
+                    <span>الأستاذ عطية الهلباوي وعبقرينو يكتبان الرد عبر gemini-flash-latest...</span>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* If confirmed intake, show button to register request */}
-            {intakeData.step === 'confirmed' && (
-              <div className="bg-[#3A241B] px-6 py-3 border-t border-[#D4AF37]/40 flex items-center justify-between">
-                <span className="text-xs text-[#E7C779]">✨ اكتملت تفاصيل الطلب بنجاح! جاهز للتسجيل وبدء التنفيذ.</span>
-                <button 
-                  onClick={handleRegisterRequest}
-                  className="px-5 py-2 bg-[#D4AF37] text-[#2B1914] font-bold rounded-xl text-xs hover:bg-[#E7C779] transition flex items-center gap-1.5 shadow"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>تسجيل الطلب والتوجه للمصنع</span>
-                </button>
+            {/* Clear Button to Approve & Register Request in Production Line */}
+            <div className="bg-[#2B1914] px-6 py-4 border-t border-[#D4AF37]/40 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="text-xs text-[#E7C779] flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#D4AF37]" />
+                <span>بعد الانتهاء من وصف برنامجك وتحديد مواصفاته، اضغط هنا لاعتماده فوراً في المصنع:</span>
               </div>
-            )}
+              <button 
+                onClick={handleApproveAndRegister}
+                className="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-[#D4AF37] to-[#8c701e] text-[#2B1914] font-bold rounded-xl text-xs hover:brightness-110 transition flex items-center justify-center gap-2 shadow-xl cursor-pointer animate-pulse"
+              >
+                <Check className="w-4 h-4 stroke-[3]" />
+                <span>اعتماد وتسجيل الطلب في خط الإنتاج</span>
+              </button>
+            </div>
 
             {/* Chat Input */}
-            <form onSubmit={handleSendMessage} className="p-4 bg-[#2B1914] border-t border-[#D4AF37]/30 flex gap-2">
+            <form onSubmit={handleSendMessage} className="p-4 bg-[#24140f] border-t border-[#D4AF37]/30 flex gap-2">
               <input 
                 type="text"
                 value={inputMessage}
                 onChange={(e) => setInputMessage(e.target.value)}
-                placeholder="اكتب رسالتك أو وصف البرنامج هنا (بلغتك أو لهجتك)..."
+                placeholder="اكتب وصف برنامجك أو ردك هنا (مثلاً: أريد آلة حاسبة ذهبية متقدمة)..."
                 className="flex-1 px-4 py-3 bg-[#1a0e0b] border border-[#D4AF37]/40 rounded-xl text-sm text-[#F5E5BD] focus:outline-none focus:border-[#D4AF37] placeholder-[#F5E5BD]/40"
               />
               <button 
@@ -599,29 +547,28 @@ export default function App() {
           </div>
         )}
 
-        {/* 3. PIPELINE VIEW (مصنع العقول - 6 مراحل) */}
+        {/* 3. PIPELINE VIEW (مصنع العقول - خط الإنتاج) */}
         {currentView === 'pipeline' && (
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-[#24140f] border border-[#D4AF37]/30 p-6 rounded-3xl shadow-xl">
               <div>
                 <h2 className="text-xl font-bold font-amiri text-[#F5E5BD] flex items-center gap-2">
-                  <span>🏭 مصنع العقول — خط الإنتاج الستيني</span>
-                  <span className="text-xs px-2.5 py-0.5 rounded bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/40">
-                    {activeRequest ? `الطلب الحالي: ${activeRequest.serialNumber}` : 'لا يوجد طلب نشط'}
+                  <span>🏭 مصنع العقول — خط الإنتاج والتنفيذ</span>
+                  <span className="text-xs px-2.5 py-0.5 rounded bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/40 font-mono">
+                    {activeRequest ? activeRequest.serialNumber : 'لا يوجد طلب نشط'}
                   </span>
                 </h2>
                 <p className="text-xs text-[#F5E5BD]/70 mt-1">
-                  من الاستقبال والتحليل وحتى التجربة ورف التسليم النهائي.
+                  إشراف الأستاذ عطية الهلباوي | توليد الكود عبر نموذج gemini-flash-latest.
                 </p>
               </div>
 
               <div className="flex items-center gap-2">
                 <button 
-                  onClick={() => setCurrentView('public_chat')}
-                  className="px-4 py-2 bg-[#D4AF37] text-[#2B1914] font-bold rounded-xl text-xs hover:bg-[#E7C779] transition flex items-center gap-1.5"
+                  onClick={() => setCurrentView('reception_chat')}
+                  className="px-4 py-2 bg-[#D4AF37] text-[#2B1914] font-bold rounded-xl text-xs hover:bg-[#E7C779] transition"
                 >
-                  <Plus className="w-4 h-4" />
-                  <span>بدء مشروع جديد</span>
+                  + شات استقبال جديد
                 </button>
                 <button 
                   onClick={() => setCurrentView('requests')}
@@ -637,24 +584,20 @@ export default function App() {
                 <div className="w-16 h-16 rounded-2xl bg-[#D4AF37]/20 text-[#D4AF37] flex items-center justify-center text-3xl mx-auto">
                   💡
                 </div>
-                <h3 className="text-lg font-bold text-[#F5E5BD]">لا توجد طلبات مسجلة في المصنع حالياً</h3>
+                <h3 className="text-lg font-bold text-[#F5E5BD]">لا توجد طلبات مسجلة في خط الإنتاج حالياً</h3>
                 <p className="text-xs text-[#F5E5BD]/70 max-w-md mx-auto">
-                  ابدأ بوصف فكرة برنامجك عبر الاستشارة العامة أو اضغط الزر أدناه لإرسال طلبك الأول للمصنع.
+                  قم بزيارة شات الاستقبال لوصف برنامجك واعتماد طلبه ليظهر هنا فوراً.
                 </p>
                 <button 
-                  onClick={() => {
-                    setIntakeData({ title: 'نظام إدارة المحاماة الذكي', goal: 'إدارة الموكلين والقضايا والجلسات', targetUsers: 'المحامون', features: ['إدارة الجلسات', 'توليد العقود'], designNotes: 'ذهبي وبني', status: 'collecting' } as any);
-                    handleRegisterRequest();
-                  }}
+                  onClick={() => setCurrentView('reception_chat')}
                   className="px-6 py-2.5 bg-[#D4AF37] text-[#2B1914] font-bold rounded-xl text-xs hover:bg-[#E7C779] transition inline-flex items-center gap-2"
                 >
                   <Sparkles className="w-4 h-4" />
-                  <span>إنشاء طلب تجريبي جاهز فوراً</span>
+                  <span>الانتقال لشات الاستقبال</span>
                 </button>
               </div>
             ) : (
               <div className="space-y-6">
-                {/* Active Request Details & Pipeline Stages */}
                 {activeRequest && (
                   <div className="bg-[#24140f] border border-[#D4AF37]/40 rounded-3xl p-6 shadow-2xl space-y-6">
                     
@@ -669,35 +612,37 @@ export default function App() {
                       </div>
 
                       <div className="flex items-center gap-2">
-                        {activeRequest.status === 'registered' && (
-                          <button 
-                            onClick={() => handleExecuteRequest(activeRequest.id)}
-                            className="px-5 py-2.5 bg-gradient-to-r from-[#D4AF37] to-[#8c701e] text-[#2B1914] font-bold rounded-xl text-xs shadow hover:brightness-110 transition flex items-center gap-2"
-                          >
-                            <Cpu className="w-4 h-4" />
-                            <span>بدء التنفيذ والبرمجة الذكية</span>
-                          </button>
-                        )}
-                        {activeRequest.status === 'executing' && (
-                          <div className="px-4 py-2 bg-[#3A241B] text-[#D4AF37] rounded-xl text-xs border border-[#D4AF37]/40 animate-pulse flex items-center gap-2">
-                            <RefreshCw className="w-4 h-4 animate-spin" />
-                            <span>جاري توليد الكود الكامل...</span>
-                          </div>
-                        )}
+                        <button 
+                          onClick={() => handleExecuteRequest(activeRequest.id)}
+                          className="px-5 py-2.5 bg-gradient-to-r from-[#D4AF37] to-[#8c701e] text-[#2B1914] font-bold rounded-xl text-xs shadow hover:brightness-110 transition flex items-center gap-2 cursor-pointer"
+                        >
+                          <Cpu className="w-4 h-4" />
+                          <span>{activeRequest.generatedCode ? 'إعادة التنفيذ وتوليد الكود' : 'بدء التنفيذ والبرمجة الذكية'}</span>
+                        </button>
                       </div>
                     </div>
 
-                    {/* 6 Stages Indicator Bar */}
-                    <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-center">
+                    {/* Execution Error Banner (if any) */}
+                    {activeRequest.executionError && (
+                      <div className="p-4 rounded-2xl bg-rose-950/80 border border-rose-500 text-rose-200 text-xs flex items-center gap-3">
+                        <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />
+                        <div>
+                          <strong className="block font-bold mb-1">خطأ في عملية التنفيذ:</strong>
+                          <span>{activeRequest.executionError}</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Stages Bar */}
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
                       {[
-                        { key: 'reception', label: '1. الاستقبال' },
-                        { key: 'registered', label: '2. تسجيل الطلب' },
-                        { key: 'executing', label: '3. التنفيذ' },
-                        { key: 'testing', label: '4. التجربة' },
-                        { key: 'final_testing', label: '5. تجربة نهائية' },
-                        { key: 'delivered', label: '6. رف التسليم' }
+                        { key: 'registered', label: '1. تسجيل الطلب' },
+                        { key: 'executing', label: '2. التنفيذ' },
+                        { key: 'testing', label: '3. التجربة' },
+                        { key: 'final_testing', label: '4. تجربة نهائية' },
+                        { key: 'delivered', label: '5. رف التسليم' }
                       ].map((st, i) => {
-                        const stagesOrder = ['reception', 'registered', 'executing', 'testing', 'final_testing', 'delivered'];
+                        const stagesOrder = ['registered', 'executing', 'testing', 'final_testing', 'delivered'];
                         const currentIndex = stagesOrder.indexOf(activeRequest.status);
                         const isDone = currentIndex >= i;
                         const isCurrent = activeRequest.status === st.key;
@@ -717,13 +662,13 @@ export default function App() {
                       })}
                     </div>
 
-                    {/* Stage 4: Testing / Preview Iframe & Feedback */}
+                    {/* Stage 3: Testing / Preview Iframe */}
                     {activeRequest.generatedCode && (
                       <div className="space-y-4 pt-4 border-t border-[#D4AF37]/20">
                         <div className="flex items-center justify-between">
                           <h4 className="font-bold text-[#D4AF37] text-sm flex items-center gap-2">
                             <Eye className="w-4 h-4" />
-                            <span>معاينة حية داخل المصنع (Stage 4)</span>
+                            <span>المعاينة الحية للبرنامج المولد (Stage 3 & 4)</span>
                           </h4>
                           <div className="flex items-center gap-2">
                             <button 
@@ -754,7 +699,6 @@ export default function App() {
                           </div>
                         </div>
 
-                        {/* Iframe Preview */}
                         <div className="rounded-2xl overflow-hidden border-2 border-[#D4AF37]/40 bg-white h-[460px] shadow-inner">
                           <iframe 
                             srcDoc={activeRequest.generatedCode}
@@ -765,7 +709,7 @@ export default function App() {
                       </div>
                     )}
 
-                    {/* Stage 5: Final Testing Checklist */}
+                    {/* Stage 4: Final Testing Checklist */}
                     <div className="bg-[#1a0e0b] border border-[#D4AF37]/30 rounded-2xl p-5 space-y-3">
                       <h4 className="font-bold text-[#D4AF37] text-sm flex items-center gap-2">
                         <CheckCircle2 className="w-4 h-4" />
@@ -806,204 +750,80 @@ export default function App() {
             <div className="flex items-center justify-between bg-[#24140f] border border-[#D4AF37]/30 p-6 rounded-3xl shadow-xl">
               <div>
                 <h2 className="text-xl font-bold font-amiri text-[#F5E5BD]">📂 لوحة مشاريعي والطلبات المسجلة</h2>
-                <p className="text-xs text-[#F5E5BD]/70 mt-1">عرض حالة كل طلب وتاريخه وبرنامجه المولد.</p>
+                <p className="text-xs text-[#F5E5BD]/70 mt-1">عرض الطلبات المعتمدة من شات الاستقبال وحالتها البرمجية.</p>
               </div>
               <button 
-                onClick={() => setCurrentView('pipeline')}
+                onClick={() => setCurrentView('reception_chat')}
                 className="px-4 py-2 bg-[#D4AF37] text-[#2B1914] font-bold rounded-xl text-xs hover:bg-[#E7C779]"
               >
-                + طلب جديد
+                + طلب جديد من الاستقبال
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {requests.map(req => (
-                <div 
-                  key={req.id}
-                  onClick={() => {
-                    setActiveRequestId(req.id);
-                    setCurrentView('pipeline');
-                  }}
-                  className="bg-[#24140f] border border-[#D4AF37]/30 rounded-2xl p-5 hover:border-[#D4AF37] transition cursor-pointer space-y-4 shadow-lg flex flex-col justify-between"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs px-2.5 py-1 rounded bg-[#3A241B] text-[#D4AF37] border border-[#D4AF37]/40 font-mono">
-                        {req.serialNumber}
-                      </span>
-                      <span className={`text-[10px] px-2 py-0.5 rounded font-bold ${
-                        req.status === 'delivered' ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40' :
-                        req.status === 'testing' || req.status === 'final_testing' ? 'bg-[#D4AF37]/20 text-[#D4AF37]' :
-                        'bg-[#3A241B] text-[#E7C779]'
-                      }`}>
-                        {req.status === 'delivered' ? 'جاهز على رف التسليم' :
-                         req.status === 'testing' ? 'في التجربة والتقييم' :
-                         req.status === 'executing' ? 'قيد التنفيذ والبرمجة' : 'مسجل'}
-                      </span>
-                    </div>
-
-                    <h3 className="font-bold text-base text-[#F5E5BD]">{req.title}</h3>
-                    <p className="text-xs text-[#F5E5BD]/70 line-clamp-2">{req.goal}</p>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-3 border-t border-[#D4AF37]/20 text-[11px] text-[#F5E5BD]/60">
-                    <span>التاريخ: {req.createdAt}</span>
-                    <span className="text-[#D4AF37] font-bold">استعراض الطلب ←</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* 5. LAW OFFICE MANAGEMENT ("إدارة المحاماة والقضايا") */}
-        {currentView === 'office' && (
-          <div className="space-y-6">
-            <div className="bg-[#24140f] border border-[#D4AF37]/30 p-6 rounded-3xl shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-bold font-amiri text-[#F5E5BD]">⚖️ مكتب المستشار عطيه الهلباوي — إدارة المحاماة</h2>
-                <p className="text-xs text-[#F5E5BD]/70 mt-1">إدارة شاملة للموكلين، القضايا، الجلسات، والعقود القانونية.</p>
-              </div>
-
-              {/* Office Sub Tabs */}
-              <div className="flex items-center gap-1.5 bg-[#1a0e0b] p-1.5 rounded-2xl border border-[#D4AF37]/30">
-                <button 
-                  onClick={() => setOfficeTab('clients')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${officeTab === 'clients' ? 'bg-[#D4AF37] text-[#2B1914]' : 'text-[#F5E5BD] hover:bg-[#3A241B]'}`}
-                >
-                  الموكلون
-                </button>
-                <button 
-                  onClick={() => setOfficeTab('cases')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${officeTab === 'cases' ? 'bg-[#D4AF37] text-[#2B1914]' : 'text-[#F5E5BD] hover:bg-[#3A241B]'}`}
-                >
-                  القضايا
-                </button>
-                <button 
-                  onClick={() => setOfficeTab('sessions')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${officeTab === 'sessions' ? 'bg-[#D4AF37] text-[#2B1914]' : 'text-[#F5E5BD] hover:bg-[#3A241B]'}`}
-                >
-                  الجلسات
-                </button>
-                <button 
-                  onClick={() => setOfficeTab('contracts')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${officeTab === 'contracts' ? 'bg-[#D4AF37] text-[#2B1914]' : 'text-[#F5E5BD] hover:bg-[#3A241B]'}`}
-                >
-                  العقود
-                </button>
-              </div>
-            </div>
-
-            {/* Clients Tab */}
-            {officeTab === 'clients' && (
-              <div className="bg-[#24140f] border border-[#D4AF37]/30 rounded-3xl p-6 shadow-xl space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-[#F5E5BD] text-base">سجل الموكلين الملكي</h3>
-                  <button 
-                    onClick={() => {
-                      const name = prompt('اسم الموكل الجديد:');
-                      const phone = prompt('رقم الهاتف:');
-                      if (name && phone) {
-                        setClients([...clients, { id: 'c_' + Date.now(), name, phone, caseType: 'استشارة عامة', notes: 'موكل جديد' }]);
-                      }
-                    }}
-                    className="px-4 py-2 bg-[#D4AF37] text-[#2B1914] font-bold rounded-xl text-xs hover:bg-[#E7C779]"
-                  >
-                    + إضافة موكل جديد
-                  </button>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-right text-xs">
-                    <thead className="bg-[#2B1914] text-[#D4AF37] border-b border-[#D4AF37]/30">
-                      <tr>
-                        <th className="p-3">اسم الموكل</th>
-                        <th className="p-3">رقم الهاتف</th>
-                        <th className="p-3">نوع النزاع / القضية</th>
-                        <th className="p-3">ملاحظات</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#3A241B]">
-                      {clients.map(c => (
-                        <tr key={c.id} className="hover:bg-[#3A241B]/50">
-                          <td className="p-3 font-bold text-[#F5E5BD]">{c.name}</td>
-                          <td className="p-3 font-mono">{c.phone}</td>
-                          <td className="p-3 text-[#E7C779]">{c.caseType}</td>
-                          <td className="p-3 text-[#F5E5BD]/70">{c.notes}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {/* Cases Tab */}
-            {officeTab === 'cases' && (
-              <div className="bg-[#24140f] border border-[#D4AF37]/30 rounded-3xl p-6 shadow-xl space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-[#F5E5BD] text-base">جدول القضايا والدعاوى</h3>
-                  <button 
-                    onClick={() => {
-                      const title = prompt('عنوان القضية / رقمها:');
-                      const client = prompt('اسم الموكل:');
-                      if (title && client) {
-                        setCases([...cases, { id: 'cs_' + Date.now(), client, title, court: 'محكمة استئناف القاهرة', status: 'متداول', nextSession: '2026-04-01' }]);
-                      }
-                    }}
-                    className="px-4 py-2 bg-[#D4AF37] text-[#2B1914] font-bold rounded-xl text-xs hover:bg-[#E7C779]"
-                  >
-                    + تسجيل قضية جديدة
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {cases.map(cs => (
-                    <div key={cs.id} className="bg-[#2B1914] border border-[#D4AF37]/30 rounded-2xl p-5 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs px-2.5 py-1 rounded bg-[#3A241B] text-[#D4AF37] font-mono">{cs.status}</span>
-                        <span className="text-xs text-[#E7C779]">{cs.court}</span>
-                      </div>
-                      <h4 className="font-bold text-base text-[#F5E5BD]">{cs.title}</h4>
-                      <p className="text-xs text-[#F5E5BD]/70">الموكل: <strong className="text-[#F5E5BD]">{cs.client}</strong></p>
-                      <div className="flex items-center justify-between pt-2 border-t border-[#D4AF37]/20 text-xs">
-                        <span className="text-[#D4AF37]">الجلسة القادمة: {cs.nextSession}</span>
-                        <button onClick={() => alert('تمت متابعة القضية بنجاح')} className="text-[#E7C779] hover:underline">متابعة ←</button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Sessions & Contracts Tab */}
-            {(officeTab === 'sessions' || officeTab === 'contracts' || officeTab === 'fees') && (
+            {requests.length === 0 ? (
               <div className="bg-[#24140f] border border-[#D4AF37]/30 rounded-3xl p-12 text-center space-y-4">
                 <div className="w-16 h-16 rounded-2xl bg-[#D4AF37]/20 text-[#D4AF37] flex items-center justify-center text-3xl mx-auto">
-                  📜
+                  📂
                 </div>
-                <h3 className="text-lg font-bold text-[#F5E5BD]">قسم العقود والجلسات الذكية</h3>
+                <h3 className="text-lg font-bold text-[#F5E5BD]">لا توجد طلبات مسجلة في "مشاريعي" حالياً</h3>
                 <p className="text-xs text-[#F5E5BD]/70 max-w-md mx-auto">
-                  هذا القسم مدمج بالكامل مع محرك المستشار عطيه الهلباوي القانوني لتوليد وصياغة العقود الرسمية والمذكرات القانونية ومتابعة مواعيد الجلسات بدقة متناهية.
+                  ابدأ بشات الاستقبال واضغط زر "اعتماد وتسجيل الطلب في خط الإنتاج" ليظهر هنا فوراً.
                 </p>
                 <button 
-                  onClick={() => setCurrentView('public_chat')}
+                  onClick={() => setCurrentView('reception_chat')}
                   className="px-6 py-2.5 bg-[#D4AF37] text-[#2B1914] font-bold rounded-xl text-xs hover:bg-[#E7C779]"
                 >
-                  استشر المستشار لصياغة عقد جديد
+                  الانتقال لشات الاستقبال
                 </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {requests.map(req => (
+                  <div 
+                    key={req.id}
+                    onClick={() => {
+                      setActiveRequestId(req.id);
+                      setCurrentView('pipeline');
+                    }}
+                    className="bg-[#24140f] border border-[#D4AF37]/30 rounded-2xl p-5 hover:border-[#D4AF37] transition cursor-pointer space-y-4 shadow-lg flex flex-col justify-between"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs px-2.5 py-1 rounded bg-[#3A241B] text-[#D4AF37] border border-[#D4AF37]/40 font-mono">
+                          {req.serialNumber}
+                        </span>
+                        <span className={`text-[10px] px-2 py-0.5 rounded font-bold ${
+                          req.status === 'delivered' ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40' :
+                          req.status === 'testing' || req.status === 'final_testing' ? 'bg-[#D4AF37]/20 text-[#D4AF37]' :
+                          'bg-[#3A241B] text-[#E7C779]'
+                        }`}>
+                          {req.status === 'delivered' ? 'جاهز على رف التسليم' :
+                           req.status === 'testing' ? 'في المعاينة الحية' : 'مسجل في المصنع'}
+                        </span>
+                      </div>
+
+                      <h3 className="font-bold text-base text-[#F5E5BD]">{req.title}</h3>
+                      <p className="text-xs text-[#F5E5BD]/70 line-clamp-2">{req.goal}</p>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-3 border-t border-[#D4AF37]/20 text-[11px] text-[#F5E5BD]/60">
+                      <span>التاريخ: {req.createdAt}</span>
+                      <span className="text-[#D4AF37] font-bold">فتح الطلب في المصنع ←</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>
         )}
 
-        {/* 6. MEMORY VIEW (الذاكرة والتعلم المستمر) */}
+        {/* 5. MEMORY VIEW */}
         {currentView === 'memory' && (
           <div className="space-y-6">
             <div className="bg-[#24140f] border border-[#D4AF37]/30 p-6 rounded-3xl shadow-xl flex items-center justify-between">
               <div>
                 <h2 className="text-xl font-bold font-amiri text-[#F5E5BD]">🧠 الذاكرة الملكية — الدروس والدروس المستفادة</h2>
-                <p className="text-xs text-[#F5E5BD]/70 mt-1">كل ملاحظة تعديل يطلبها العميل تسجل كدرس يرسل مع طلبات التنفيذ حتى لا يتكرر الخطأ.</p>
+                <p className="text-xs text-[#F5E5BD]/70 mt-1">سجل الملاحظات والدروس لضمان دقة التنفيذ في الطلبات القادمة.</p>
               </div>
               <button 
                 onClick={() => {
@@ -1018,26 +838,32 @@ export default function App() {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {memories.map(mem => (
-                <div key={mem.id} className="bg-[#24140f] border border-[#D4AF37]/30 rounded-2xl p-5 space-y-3 shadow-lg">
-                  <div className="flex items-center justify-between text-xs text-[#D4AF37]">
-                    <span>السياق: {mem.context}</span>
-                    <span className="font-mono">{mem.timestamp}</span>
+            {memories.length === 0 ? (
+              <div className="bg-[#24140f] border border-[#D4AF37]/30 rounded-3xl p-12 text-center text-xs text-[#F5E5BD]/70">
+                لا توجد دروس مسجلة في الذاكرة حالياً.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {memories.map(mem => (
+                  <div key={mem.id} className="bg-[#24140f] border border-[#D4AF37]/30 rounded-2xl p-5 space-y-3 shadow-lg">
+                    <div className="flex items-center justify-between text-xs text-[#D4AF37]">
+                      <span>السياق: {mem.context}</span>
+                      <span className="font-mono">{mem.timestamp}</span>
+                    </div>
+                    <p className="text-sm text-[#F5E5BD] leading-relaxed">{mem.lesson}</p>
                   </div>
-                  <p className="text-sm text-[#F5E5BD] leading-relaxed">{mem.lesson}</p>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
-        {/* 7. SETTINGS VIEW */}
+        {/* 6. SETTINGS VIEW */}
         {currentView === 'settings' && (
           <div className="bg-[#24140f] border border-[#D4AF37]/30 rounded-3xl p-6 sm:p-8 max-w-2xl mx-auto space-y-6 shadow-2xl">
             <h2 className="text-xl font-bold font-amiri text-[#F5E5BD]">⚙️ إعدادات المنصة ومفتاح الذكاء الاصطناعي (BYOK)</h2>
             <p className="text-xs text-[#F5E5BD]/70 leading-relaxed">
-              قم بإدخال مفتاح Gemini API الخاص بك من AI Studio لتمكين التوليد البرمجي الفوري عبر نموذج <code className="text-[#D4AF37]">gemini-2.5-flash</code>.
+              قم بإدخال مفتاح Gemini API الخاص بك لتشغيل نموذج <code className="text-[#D4AF37]">gemini-flash-latest</code> في الاستقبال والتنفيذ الفوري.
             </p>
 
             <div className="space-y-3">
@@ -1065,11 +891,11 @@ export default function App() {
                 onClick={handleTestApiKey}
                 className="px-4 py-2 bg-[#3A241B] text-[#D4AF37] border border-[#D4AF37]/40 font-bold rounded-xl text-xs hover:bg-[#2B1914] transition"
               >
-                اختبار الاتصال بالنموذج الآن
+                اختبار الاتصال بـ gemini-flash-latest الآن
               </button>
               {testResult && (
                 <div className={`p-3 rounded-xl text-xs ${testResult.success ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40' : testResult.loading ? 'bg-[#3A241B] text-[#D4AF37]' : 'bg-rose-950/80 text-rose-200 border border-rose-500'}`}>
-                  {testResult.loading ? 'جاري الفحص الفوري دون استهلاك حصة...' : testResult.message}
+                  {testResult.loading ? 'جاري الفحص الفوري...' : testResult.message}
                 </div>
               )}
             </div>
@@ -1088,7 +914,7 @@ export default function App() {
               </div>
               <h3 className="text-lg font-bold font-amiri text-[#F5E5BD]">إدخال مفتاح Gemini الخاص بك</h3>
               <p className="text-xs text-[#F5E5BD]/70">
-                أدخل مفتاحك لتمكين المبرمج الذكي "عبقرينو" من توليد برمجياتك بكفاءة عالية.
+                أدخل مفتاحك لتمكين نموذج gemini-flash-latest من توليد برمجياتك.
               </p>
             </div>
 
@@ -1118,9 +944,8 @@ export default function App() {
         </div>
       )}
 
-      {/* Royal Footer */}
       <footer className="bg-[#2B1914] border-t border-[#D4AF37]/30 py-4 px-6 text-center text-xs text-[#F5E5BD]/70 no-print">
-        <p>⚖️ المنصة الملكية الذكية لإدارة المحاماة وتوليد البرمجيات — المستشار عطيه الهلباوي & عبقرينو © 2026</p>
+        <p>⚖️ مصنع العقول — المبرمج الذكي بإشراف الأستاذ عطية الهلباوي (gemini-flash-latest) © 2026</p>
       </footer>
 
     </div>

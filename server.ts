@@ -12,7 +12,7 @@ const __dirname = path.dirname(__filename);
 const app = express();
 app.use(express.json({ limit: '50mb' }));
 
-// API: Test Gemini API key
+// API: Test Gemini API key using gemini-flash-latest
 app.post('/api/test-key', async (req, res) => {
   try {
     const { apiKey } = req.body;
@@ -22,9 +22,8 @@ app.post('/api/test-key', async (req, res) => {
     }
 
     const ai = new GoogleGenAI({ apiKey: keyToUse });
-    // Use a lightweight call or simple generateContent to test
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-flash-latest',
       contents: 'أهلاً، أجب بكلمة "مفتاح صحيح" فقط للتأكيد.',
       config: { maxOutputTokens: 10 }
     });
@@ -36,10 +35,10 @@ app.post('/api/test-key', async (req, res) => {
   }
 });
 
-// API: Generate application code or chat response using Gemini
+// API: Generate application code or chat response using gemini-flash-latest
 app.post('/api/generate', async (req, res) => {
   try {
-    const { apiKey, prompt, messages, systemInstruction, maxOutputTokens = 4096 } = req.body;
+    const { apiKey, prompt, messages, systemInstruction, maxOutputTokens = 8192 } = req.body;
     const keyToUse = apiKey || process.env.GEMINI_API_KEY;
 
     if (!keyToUse) {
@@ -51,7 +50,6 @@ app.post('/api/generate', async (req, res) => {
 
     const ai = new GoogleGenAI({ apiKey: keyToUse });
 
-    // Format chat history or prompt for gemini-2.5-flash / gemini-flash-latest
     const contents = messages && Array.isArray(messages) && messages.length > 0
       ? messages.map((m: any) => ({
           role: m.role === 'user' ? 'user' : 'model',
@@ -60,10 +58,10 @@ app.post('/api/generate', async (req, res) => {
       : [{ role: 'user', parts: [{ text: prompt }] }];
 
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-flash-latest',
       contents: contents,
       config: {
-        systemInstruction: systemInstruction || 'أنت "المستشار عطيه الهلباوي" و"عبقرينو" المبرمج الذكي الملكي. خبير تقني وقانوني عالي المستوى، تفهم جميع اللهجات العربية وتجيب بإتقان وأسلوب راق واحترافي.',
+        systemInstruction: systemInstruction || 'أنت الأستاذ عطية الهلباوي و"عبقرينو" المبرمج الذكي الملكي. خبير تقني عالي المستوى، تفهم جميع اللهجات العربية وتجيب بإتقان وأسلوب راق واحترافي.',
         maxOutputTokens: Math.min(maxOutputTokens, 8192),
         temperature: 0.7,
       }
@@ -72,7 +70,7 @@ app.post('/api/generate', async (req, res) => {
     return res.json({
       success: true,
       text: response.text || '',
-      source: 'Gemini AI (gemini-2.5-flash)'
+      source: 'Gemini AI (gemini-flash-latest)'
     });
 
   } catch (error: any) {
@@ -84,22 +82,11 @@ app.post('/api/generate', async (req, res) => {
   }
 });
 
-// Setup Vite or static serving
-if (process.env.NODE_ENV === 'production') {
-  const distPath = path.resolve(__dirname, 'dist');
-  app.use(express.static(distPath));
-  app.get('*', (req, res) => {
-    res.sendFile(path.join(distPath, 'index.html'));
-  });
-} else {
-  // In development, Vite middleware is handled if running via vite dev server,
-  // but for express standalone dev, we can also serve static or let Vite handle port 3000.
-  const distPath = path.resolve(__dirname, 'dist');
-  app.use(express.static(distPath));
-  app.get('*', (req, res) => {
-    res.sendFile(path.join(distPath, 'index.html'));
-  });
-}
+const distPath = path.resolve(__dirname, 'dist');
+app.use(express.static(distPath));
+app.get('*', (req, res) => {
+  res.sendFile(path.join(distPath, 'index.html'));
+});
 
 const PORT = process.env.PORT || 3000;
 app.listen(Number(PORT), '0.0.0.0', () => {
