@@ -245,14 +245,14 @@ export default function App() {
 
       const isCalculator = target.title.includes('حاسبة') || target.goal.includes('حاسبة');
 
-      const prompt = `أنت المبرمج الذكي الملكي "عبقرينو" بإشراف الأستاذ عطية الهلباوي. قم بتوليد كود HTML كامل ومتكامل بملف واحد (يحتوي على Tailwind CSS عبر CDN، وخطوط Cairo، وتصميم ملكي فاخر باللونين البني الفاخر #2B1914 والذهبي #D4AF37، وواجهة عربية RTL تفاعلية بالكامل) لتطبيق يحمل العنوان: "${target.title}" والهدف: "${target.goal}" والمواصفات: ${JSON.stringify(target.features)}. 
-
-      ⚠️ تعليمات برمجية حرجة للغاية لضمان استجابة الأزرار وعدم توقف السكربت:
-      1. جميع أزرار الواجهة يجب أن تمتلك معرّفات (IDs) وترتبط بدوال JavaScript تعمل بنسبة 100% وبدون أي أخطاء في النطاق (Scope) أو استثناءات.
-      2. عرّف جميع دوال النقر (مثل appendValue, clearDisplay, calculate) على النطاق العام (window) أو قم بربطها باستخدام addEventListener داخل وسم <script> صحيح ونظيف في نهاية المستند.
-      ${isCalculator ? '3. نظراً لأن الطلب هو "حاسبة"، يجب أن تعمل أزرار الأرقام (0-9) والعمليات (+, -, *, /) وزر النتيجة (=) وزر الحذف (C) بكفاءة تامة بحيث إذا ضغط المستخدم 7 ثم + ثم 8 ثم = تظهر النتيجة 15 فوراً على شاشة الحاسبة.' : ''}
-
-      يجب أن يكون التطبيق قابلاً للتشغيل الفوري وبدون أي أخطاء أو أكواد ناقصة، واجعل الكود يبدأ بـ <!DOCTYPE html> وينتهي بـ </html> ولا تضع أي نص خارج الكود البرمجي.`;
+      const prompt = `أنت المبرمج الذكي الملكي "عبقرينو" بإشراف الأستاذ عطية الهلباوي. توليد كود HTML متكامل ومرتب ومختصر وعملي بملف واحد (Tailwind عبر CDN، خطوط Cairo، وتصميم ملكي بني وذهبي) لتطبيق: "${target.title}"، الهدف: "${target.goal}". 
+      
+      ⚠️ قواعد حاسمة لعدم انقطاع الكود وضمان عمل الأزرار:
+      1. اكتب كوداً مختصراً عملياً وفعالاً بدون إسراف أو تكرار أو تعليقات طويلة لتجنب أي انقطاع في النواتج.
+      2. تأكد تماماً أن الملف يكتمل حتى نهايته وينتهي بـ </html> وجميع وسوم <script> مغلقة تماماً.
+      3. جميع أزرار الواجهة (مثل 0-9, +, -, *, /, =, C) يجب أن تعمل بكفاءة تامة ومعرّفة على النطاق العام (window) بحيث تضمن استجابة فورية وناتجا صحيحا (مثل 7+8=15).
+      
+      ابدأ بـ <!DOCTYPE html> وانته بـ </html> حصراً وبدون أي نص خارجي.`;
 
       const res = await fetch('/api/generate', {
         method: 'POST',
@@ -268,7 +268,15 @@ export default function App() {
       }
 
       if (data.success && data.text) {
-        const cleanCode = data.text.replace(/```html/g, '').replace(/```/g, '').trim();
+        let cleanCode = data.text.replace(/```html/g, '').replace(/```/g, '').trim();
+
+        // Mandatory completeness validation
+        const hasDoctype = cleanCode.toLowerCase().includes('<!doctype html>');
+        const hasHtmlClose = cleanCode.toLowerCase().includes('</html>');
+        if (!hasDoctype || !hasHtmlClose) {
+          throw new Error('الكود المولد غير مكتمل أو مقطوع (لم يتم العثور على وسم النهاية </html>). يرجى إعادة التنفيذ.');
+        }
+
         setRequests(prev => prev.map(r => r.id === reqId ? { 
           ...r, 
           status: 'testing', 
