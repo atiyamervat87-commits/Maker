@@ -19,6 +19,7 @@ interface RequestItem {
   createdAt: string;
   generatedCode?: string;
   executionError?: string;
+  previewVerified?: boolean;
   conversationHistory: { role: 'user' | 'model'; content: string }[];
   checklist: { id: string; label: string; checked: boolean }[];
   editLessons: string[];
@@ -242,7 +243,15 @@ export default function App() {
         throw new Error('مطلوب إدخال مفتاح Gemini API الخاص بك (BYOK) في إعدادات المنصة لتنفيذ التوليد البرمجي عبر نموذج gemini-flash-latest.');
       }
 
+      const isCalculator = target.title.includes('حاسبة') || target.goal.includes('حاسبة');
+
       const prompt = `أنت المبرمج الذكي الملكي "عبقرينو" بإشراف الأستاذ عطية الهلباوي. قم بتوليد كود HTML كامل ومتكامل بملف واحد (يحتوي على Tailwind CSS عبر CDN، وخطوط Cairo، وتصميم ملكي فاخر باللونين البني الفاخر #2B1914 والذهبي #D4AF37، وواجهة عربية RTL تفاعلية بالكامل) لتطبيق يحمل العنوان: "${target.title}" والهدف: "${target.goal}" والمواصفات: ${JSON.stringify(target.features)}. 
+
+      ⚠️ تعليمات برمجية حرجة للغاية لضمان استجابة الأزرار وعدم توقف السكربت:
+      1. جميع أزرار الواجهة يجب أن تمتلك معرّفات (IDs) وترتبط بدوال JavaScript تعمل بنسبة 100% وبدون أي أخطاء في النطاق (Scope) أو استثناءات.
+      2. عرّف جميع دوال النقر (مثل appendValue, clearDisplay, calculate) على النطاق العام (window) أو قم بربطها باستخدام addEventListener داخل وسم <script> صحيح ونظيف في نهاية المستند.
+      ${isCalculator ? '3. نظراً لأن الطلب هو "حاسبة"، يجب أن تعمل أزرار الأرقام (0-9) والعمليات (+, -, *, /) وزر النتيجة (=) وزر الحذف (C) بكفاءة تامة بحيث إذا ضغط المستخدم 7 ثم + ثم 8 ثم = تظهر النتيجة 15 فوراً على شاشة الحاسبة.' : ''}
+
       يجب أن يكون التطبيق قابلاً للتشغيل الفوري وبدون أي أخطاء أو أكواد ناقصة، واجعل الكود يبدأ بـ <!DOCTYPE html> وينتهي بـ </html> ولا تضع أي نص خارج الكود البرمجي.`;
 
       const res = await fetch('/api/generate', {
@@ -283,6 +292,10 @@ export default function App() {
   const toggleChecklist = (reqId: string, chkId: string) => {
     setRequests(prev => prev.map(r => {
       if (r.id !== reqId) return r;
+      if (!r.previewVerified) {
+        alert('ممنوع الانتقال لرف التسليم أو تأشير الفحص ما لم يتم اختبار المعاينة الحية والتأكد من عمل الأزرار بنجاح أولاً!');
+        return r;
+      }
       const updatedChecklist = r.checklist.map(c => c.id === chkId ? { ...c, checked: !c.checked } : c);
       const allChecked = updatedChecklist.every(c => c.checked);
       return {
@@ -697,6 +710,25 @@ export default function App() {
                               تنزيل ملف البرنامج 📥
                             </button>
                           </div>
+                        </div>
+
+                        {/* Real-time Operation Verification Bar */}
+                        <div className="flex flex-col sm:flex-row items-center justify-between p-4 rounded-2xl bg-[#2B1914] border border-[#D4AF37]/40 gap-3">
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="text-xl">🧪</span>
+                            <div>
+                              <strong className="block text-[#F5E5BD] font-bold">اختبار التشغيل الحقيقي (مثال: 7 + 8 = 15):</strong>
+                              <span className="text-[#F5E5BD]/70">جرب الضغط على الأزرار داخل المعاينة الحية وتأكد من عمل الحاسبة قبل تأشير فحص التسليم.</span>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => {
+                              setRequests(prev => prev.map(r => r.id === activeRequest.id ? { ...r, previewVerified: true } : r));
+                            }}
+                            className={`px-5 py-2.5 rounded-xl text-xs font-bold transition shadow ${activeRequest.previewVerified ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40' : 'bg-[#D4AF37] text-[#2B1914] hover:bg-[#E7C779]'}`}
+                          >
+                            {activeRequest.previewVerified ? '✅ تم تأكيد عمل المعاينة بنجاح (7+8=15)' : '✅ تأكيد نجاح تشغيل الأزرار'}
+                          </button>
                         </div>
 
                         <div className="rounded-2xl overflow-hidden border-2 border-[#D4AF37]/40 bg-white h-[460px] shadow-inner">
