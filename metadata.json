@@ -1,0 +1,6 @@
+{
+  "name": "مصنع العقول — المبرمج الذكي",
+  "description": "المنصة الملكية الذكية لإدارة المحاماة وتوليد وتطوير البرامج والمستندات بذكاء اصطناعي متطور",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
